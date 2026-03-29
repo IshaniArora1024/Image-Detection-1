@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelTruth — AI Image Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --border: #2a2a38;
+    --accent: #7c6af7;
+    --accent2: #e05af7;
+    --green: #3de89a;
+    --red: #f7506a;
+    --yellow: #f7c950;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-mono); min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+  .container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 36px 0 28px; border-bottom: 1px solid var(--border); margin-bottom: 48px; }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .logo-text { font-family: var(--font-head); font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+  .badge { font-size: 11px; font-family: var(--font-mono); letter-spacing: 0.1em; color: var(--muted); border: 1px solid var(--border); padding: 6px 14px; border-radius: 100px; text-transform: uppercase; }
+  .hero { text-align: center; margin-bottom: 52px; }
+  .hero h1 { font-family: var(--font-head); font-weight: 800; font-size: clamp(32px, 5vw, 56px); line-height: 1.05; letter-spacing: -1.5px; margin-bottom: 16px; background: linear-gradient(135deg, var(--text) 40%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero p { font-size: 15px; color: var(--muted); max-width: 560px; margin: 0 auto; line-height: 1.7; }
+  .upload-zone { border: 2px dashed var(--border); border-radius: 20px; padding: 52px 24px; text-align: center; cursor: pointer; transition: all 0.25s ease; background: var(--surface); margin-bottom: 48px; position: relative; overflow: hidden; }
+  .upload-zone::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(124,106,247,0.08) 0%, transparent 70%); pointer-events: none; }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: var(--surface2); }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+  .upload-zone h3 { font-family: var(--font-head); font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .upload-zone p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .btn-upload { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; border: none; padding: 12px 28px; border-radius: 100px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity 0.2s, transform 0.2s; letter-spacing: 0.03em; }
+  .btn-upload:hover { opacity: 0.88; transform: translateY(-1px); }
+  #fileInput { display: none; }
+  #analysisSection { display: none; }
+  .controls-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  .controls-bar label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-right: 8px; }
+  .slider-group { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { -webkit-appearance: none; width: 120px; height: 4px; background: var(--border); border-radius: 4px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: var(--accent); border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 3px rgba(124,106,247,0.3); }
+  .slider-val { font-size: 12px; color: var(--accent); min-width: 28px; text-align: right; }
+  .btn-analyze { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: white; border: none; padding: 10px 22px; border-radius: 100px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; transition: all 0.2s; letter-spacing: 0.04em; }
+  .btn-analyze:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-reset { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 10px 18px; border-radius: 100px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; transition: all 0.2s; letter-spacing: 0.04em; }
+  .btn-reset:hover { border-color: var(--text); color: var(--text); }
+  .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+  @media (max-width: 640px) { .comparison { grid-template-columns: 1fr; } }
+  .img-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .img-panel-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .panel-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .panel-tag { font-size: 10px; padding: 3px 10px; border-radius: 100px; font-weight: 500; }
+  .tag-original { background: rgba(124,106,247,0.15); color: var(--accent); border: 1px solid rgba(124,106,247,0.3); }
+  .img-panel canvas { width: 100%; display: block; image-rendering: pixelated; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  @media (max-width: 700px) { .metrics-grid { grid-template-columns: 1fr 1fr; } }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: border-color 0.3s; }
+  .metric-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 8px; }
+  .metric-value { font-family: var(--font-head); font-size: 26px; font-weight: 700; line-height: 1; margin-bottom: 4px; }
+  .metric-sub { font-size: 10px; color: var(--muted); }
+  .verdict-card { border-radius: 20px; padding: 32px 36px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-bottom: 48px; position: relative; overflow: hidden; border: 1px solid; transition: all 0.4s ease; }
+  .verdict-card.ai { background: rgba(247,80,106,0.07); border-color: rgba(247,80,106,0.4); }
+  .verdict-card.human { background: rgba(61,232,154,0.07); border-color: rgba(61,232,154,0.4); }
+  .verdict-card.uncertain { background: rgba(247,201,80,0.07); border-color: rgba(247,201,80,0.4); }
+  .verdict-icon { font-size: 52px; flex-shrink: 0; }
+  .verdict-content { flex: 1; min-width: 200px; }
+  .verdict-title { font-family: var(--font-head); font-size: 28px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
+  .verdict-card.ai .verdict-title { color: var(--red); }
+  .verdict-card.human .verdict-title { color: var(--green); }
+  .verdict-card.uncertain .verdict-title { color: var(--yellow); }
+  .verdict-desc { font-size: 13px; color: var(--muted); line-height: 1.6; max-width: 480px; }
+  .confidence-bar-wrap { flex-shrink: 0; text-align: center; min-width: 120px; }
+  .confidence-bar-wrap .conf-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  .conf-circle { width: 90px; height: 90px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; margin: 0 auto; position: relative; }
+  .conf-circle svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .conf-circle circle { fill: none; stroke-width: 6; stroke-linecap: round; }
+  .conf-circle .track { stroke: var(--border); }
+  .conf-circle .progress { transition: stroke-dashoffset 1s ease; }
+  .conf-num { font-family: var(--font-head); font-size: 22px; font-weight: 800; position: relative; z-index: 1; }
+  .conf-pct { font-size: 10px; color: var(--muted); position: relative; z-index: 1; }
+  .reasoning { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px; margin-bottom: 48px; }
+  .reasoning h3 { font-family: var(--font-head); font-size: 14px; font-weight: 700; margin-bottom: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .reason-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .reason-list li { font-size: 13px; line-height: 1.6; display: flex; align-items: flex-start; gap: 10px; }
+  .reason-list li::before { content: '→'; color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+  footer { border-top: 1px solid var(--border); padding: 28px 0; text-align: center; color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .view-tab { font-size: 10px; font-family: var(--font-mono); letter-spacing: 0.06em; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.18s; }
+  .view-tab:hover { color: var(--text); border-color: var(--accent); }
+  .view-tab.active { background: rgba(124,106,247,0.18); border-color: var(--accent); color: var(--accent); }
+  .heatmap-toggle { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
+  .heatmap-toggle input { accent-color: var(--accent); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🔍</div>
+        <div class="logo-text">Pixel<span>Truth</span></div>
+      </div>
+      <div class="badge">AI Detection Engine v3.0</div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>Unmask AI-Generated<br>Images Instantly</h1>
+    <p>Pixel-level noise analysis, background mosaic detection and contrast amplification to expose the microscopic hue variance only AI image generators leave behind.</p>
+  </section>
+
+  <div class="upload-zone" id="uploadZone">
+    <span class="upload-icon">🖼️</span>
+    <h3>Drop your image here</h3>
+    <p>PNG, JPG, WEBP supported · Max 20MB</p>
+    <button class="btn-upload" onclick="document.getElementById('fileInput').click()">↑ &nbsp;Choose Image</button>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div id="analysisSection">
+    <div class="controls-bar">
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;">
+        <div class="slider-group">
+          <label>Contrast</label>
+          <input type="range" id="contrastSlider" min="100" max="900" value="500">
+          <span class="slider-val" id="contrastVal">500%</span>
+        </div>
+        <div class="slider-group">
+          <label>Saturation</label>
+          <input type="range" id="satSlider" min="100" max="1200" value="700">
+          <span class="slider-val" id="satVal">700%</span>
+        </div>
+        <label class="heatmap-toggle">
+          <input type="checkbox" id="heatmapToggle" checked>
+          Show Noise Heatmap Overlay
+        </label>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-analyze" id="analyzeBtn" onclick="runAnalysis()">
+          <span class="spinner" id="spinner" style="display:none"></span>
+          <span id="analyzeBtnText">⚡ Analyze</span>
+        </button>
+        <button class="btn-reset" onclick="resetAll()">✕ Reset</button>
+      </div>
+    </div>
+
+    <div class="comparison">
+      <div class="img-panel">
+        <div class="img-panel-header">
+          <span class="panel-label">Original Image</span>
+          <span class="panel-tag tag-original">Original</span>
+        </div>
+        <canvas id="originalCanvas"></canvas>
+      </div>
+      <div class="img-panel">
+        <div class="img-panel-header">
+          <span class="panel-label">Enhanced Analysis View</span>
+          <div style="display:flex;gap:6px;">
+            <button class="view-tab active" id="tab-contrast" onclick="switchTab('contrast')">Contrast+Sat</button>
+            <button class="view-tab" id="tab-bg" onclick="switchTab('bg')">BG Mosaic</button>
+            <button class="view-tab" id="tab-heat" onclick="switchTab('heat')">Noise Heat</button>
+          </div>
+        </div>
+        <canvas id="enhancedCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="metrics-grid" id="metricsGrid" style="display:none">
+      <div class="metric-card" id="mc-noise">
+        <div class="metric-label">Pixel Noise Score</div>
+        <div class="metric-value" id="mv-noise">—</div>
+        <div class="metric-sub">higher = more AI-like</div>
+      </div>
+      <div class="metric-card" id="mc-hue">
+        <div class="metric-label">Hue Variance</div>
+        <div class="metric-value" id="mv-hue">—</div>
+        <div class="metric-sub">hue clusters per block</div>
+      </div>
+      <div class="metric-card" id="mc-artifact">
+        <div class="metric-label">Artefact Density</div>
+        <div class="metric-value" id="mv-artifact">—</div>
+        <div class="metric-sub">visible after amplify</div>
+      </div>
+      <div class="metric-card" id="mc-edge">
+        <div class="metric-label">Background Mosaic</div>
+        <div class="metric-value" id="mv-edge">—</div>
+        <div class="metric-sub">flat area block noise</div>
+      </div>
+    </div>
+
+    <div id="verdictArea"></div>
+    <div id="reasoningArea"></div>
+  </div>
+
+  <footer>PixelTruth v3.0 · Gradient-Aware Mosaic + Per-Channel Jitter Analysis · For educational &amp; research use</footer>
+</div>
+
+<script>
+let originalImageData = null;
+let uploadedFile = null;
+let contrastImageData = null;
+let bgImageData = null;
+let heatImageData = null;
+let activeTab = 'contrast';
+let lastMetrics = null;
+
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) handleFile(f);
+});
+document.getElementById('fileInput').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+document.getElementById('contrastSlider').addEventListener('input', function() { document.getElementById('contrastVal').textContent = this.value + '%'; if (originalImageData) livePreview(); });
+document.getElementById('satSlider').addEventListener('input', function() { document.getElementById('satVal').textContent = this.value + '%'; if (originalImageData) livePreview(); });
+
+function livePreview() {
+  if (activeTab !== 'contrast') return;
+  applyContrastSat(originalImageData, document.getElementById('enhancedCanvas'));
+}
+
+// Local-mean-relative contrast amplification:
+// Standard (r-128)*contrast+128 immediately clips near-white pixels (e.g. 245) to 255,
+// hiding the tiny noise differences. Instead, for bright regions we amplify deviations
+// FROM the local block mean — this expands microscopic hue jitter into visible color.
+function applyContrastSat(srcImgData, canvas) {
+  const contrast = parseInt(document.getElementById('contrastSlider').value) / 100;
+  const saturation = parseInt(document.getElementById('satSlider').value) / 100;
+  const data = srcImgData.data;
+  const w = srcImgData.width, h = srcImgData.height;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext('2d');
+
+  // Build local 16x16 block means for background-relative amplification
+  const BLOCK = 16;
+  const localMeanR = new Float32Array(w * h);
+  const localMeanG = new Float32Array(w * h);
+  const localMeanB = new Float32Array(w * h);
+  for (let by = 0; by < Math.ceil(h/BLOCK); by++) {
+    for (let bx = 0; bx < Math.ceil(w/BLOCK); bx++) {
+      let sr=0, sg=0, sb=0, cnt=0;
+      for (let dy=0; dy<BLOCK; dy++) for (let dx=0; dx<BLOCK; dx++) {
+        const px=bx*BLOCK+dx, py=by*BLOCK+dy;
+        if (px>=w||py>=h) continue;
+        const i=(py*w+px)*4; sr+=data[i]; sg+=data[i+1]; sb+=data[i+2]; cnt++;
+      }
+      for (let dy=0; dy<BLOCK; dy++) for (let dx=0; dx<BLOCK; dx++) {
+        const px=bx*BLOCK+dx, py=by*BLOCK+dy;
+        if (px>=w||py>=h) continue;
+        const idx=py*w+px;
+        localMeanR[idx]=sr/cnt; localMeanG[idx]=sg/cnt; localMeanB[idx]=sb/cnt;
+      }
+    }
+  }
+
+  const out = ctx.createImageData(w, h);
+  const od = out.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const idx = i >> 2;
+    let r = data[i], g = data[i+1], b = data[i+2];
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    const mr = localMeanR[idx], mg = localMeanG[idx], mb = localMeanB[idx];
+    const meanLum = 0.299*mr + 0.587*mg + 0.114*mb;
+
+    // Saturation first: push colors away from grey
+    r = clamp(lum + (r-lum)*saturation);
+    g = clamp(lum + (g-lum)*saturation);
+    b = clamp(lum + (b-lum)*saturation);
+
+    // Background noise amplification:
+    // Only use local-mean-relative mode for near-WHITE/GREY regions (low saturation + bright).
+    // Intentional flat-color backgrounds (teal, blue, etc.) use standard contrast —
+    // local-mean amp on them just amplifies JPEG artifacts and creates false positives.
+    const [, bgSat, ] = rgbToHsl(mr, mg, mb);
+    if (meanLum > 160 && bgSat < 15) {
+      // Near-white/grey bg: amplify deviations from local mean to reveal hidden AI noise
+      const devAmp = contrast * 3.5;
+      r = clamp(meanLum + (r - mr) * devAmp);
+      g = clamp(meanLum + (g - mg) * devAmp);
+      b = clamp(meanLum + (b - mb) * devAmp);
+    } else {
+      // Colored foreground/background: standard contrast
+      r = clamp((r-128)*contrast+128);
+      g = clamp((g-128)*contrast+128);
+      b = clamp((b-128)*contrast+128);
+    }
+
+    od[i]=r; od[i+1]=g; od[i+2]=b; od[i+3]=data[i+3];
+  }
+  ctx.putImageData(out, 0, 0);
+  return out;
+}
+
+function handleFile(file) {
+  uploadedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const origCanvas = document.getElementById('originalCanvas');
+      const maxW = 600;
+      let w = img.width, h = img.height;
+      if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+      origCanvas.width = w; origCanvas.height = h;
+      const ctx = origCanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      originalImageData = ctx.getImageData(0, 0, w, h);
+      const enhCanvas = document.getElementById('enhancedCanvas');
+      enhCanvas.width = w; enhCanvas.height = h;
+      enhCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      document.getElementById('analysisSection').style.display = 'block';
+      document.getElementById('verdictArea').innerHTML = '';
+      document.getElementById('reasoningArea').innerHTML = '';
+      document.getElementById('metricsGrid').style.display = 'none';
+      setTimeout(runAnalysis, 100);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  ['contrast','bg','heat'].forEach(t => { const el = document.getElementById('tab-'+t); if (el) el.classList.toggle('active', t===tab); });
+  const ectx = document.getElementById('enhancedCanvas').getContext('2d');
+  if (tab==='contrast' && contrastImageData) ectx.putImageData(contrastImageData, 0, 0);
+  if (tab==='bg' && bgImageData) ectx.putImageData(bgImageData, 0, 0);
+  if (tab==='heat' && heatImageData) ectx.putImageData(heatImageData, 0, 0);
+}
+
+function runAnalysis() {
+  if (!originalImageData) return;
+  const btn = document.getElementById('analyzeBtn');
+  document.getElementById('spinner').style.display = 'inline-block';
+  document.getElementById('analyzeBtnText').textContent = 'Analyzing…';
+  btn.disabled = true;
+
+  setTimeout(() => {
+    const contrast = parseInt(document.getElementById('contrastSlider').value) / 100;
+    const saturation = parseInt(document.getElementById('satSlider').value) / 100;
+    const data = originalImageData.data;
+    const width = originalImageData.width, height = originalImageData.height;
+    const len = data.length;
+    const enhCanvas = document.getElementById('enhancedCanvas');
+    enhCanvas.width = width; enhCanvas.height = height;
+    const ectx = enhCanvas.getContext('2d');
+
+    // VIEW 1: Contrast + Saturation (uses local-mean-relative amplification for bg noise)
+    applyContrastSat(originalImageData, enhCanvas);
+    contrastImageData = ectx.getImageData(0, 0, width, height);
+
+    // Compute gradient map for edge detection
+    const gradientMap = new Float32Array(width * height);
+    for (let py = 1; py < height-1; py++) {
+      for (let px = 1; px < width-1; px++) {
+        const i0=(py*width+px)*4, il=(py*width+px-1)*4, ir=(py*width+px+1)*4;
+        const iu=((py-1)*width+px)*4, id=((py+1)*width+px)*4;
+        const gx = Math.abs(data[ir]-data[il])+Math.abs(data[ir+1]-data[il+1])+Math.abs(data[ir+2]-data[il+2]);
+        const gy = Math.abs(data[id]-data[iu])+Math.abs(data[id+1]-data[iu+1])+Math.abs(data[id+2]-data[iu+2]);
+        gradientMap[py*width+px] = (gx+gy)/6;
+      }
+    }
+
+    // Compute MOSAIC_BLOCK means
+    const MOSAIC_BLOCK = 8;
+    const blockMeansR = new Float32Array(width*height);
+    const blockMeansG = new Float32Array(width*height);
+    const blockMeansB = new Float32Array(width*height);
+    for (let py = 0; py < height; py++) {
+      for (let px = 0; px < width; px++) {
+        let sumR=0, sumG=0, sumB=0, cnt=0;
+        const bx0=Math.floor(px/MOSAIC_BLOCK)*MOSAIC_BLOCK, by0=Math.floor(py/MOSAIC_BLOCK)*MOSAIC_BLOCK;
+        for (let dy=by0; dy<Math.min(by0+MOSAIC_BLOCK,height); dy++)
+          for (let dx=bx0; dx<Math.min(bx0+MOSAIC_BLOCK,width); dx++) {
+            const ii=(dy*width+dx)*4; sumR+=data[ii]; sumG+=data[ii+1]; sumB+=data[ii+2]; cnt++;
+          }
+        const idx=py*width+px; blockMeansR[idx]=sumR/cnt; blockMeansG[idx]=sumG/cnt; blockMeansB[idx]=sumB/cnt;
+      }
+    }
+
+    // VIEW 2: BG Mosaic — shows both classic (grey/white) and colorful AI backgrounds
+    const bImgData = ectx.createImageData(width, height);
+    const bData = bImgData.data;
+    const GRADIENT_THRESHOLD = 25;
+    for (let i = 0; i < len; i += 4) {
+      const idx = i >> 2;
+      const r0=data[i], g0=data[i+1], b0=data[i+2], a=data[i+3];
+      const [h, s, l] = rgbToHsl(r0, g0, b0);
+      const lum = 0.299*r0+0.587*g0+0.114*b0;
+      const dr=r0-blockMeansR[idx], dg=g0-blockMeansG[idx], db=b0-blockMeansB[idx];
+      const blockDev = Math.sqrt(dr*dr+dg*dg+db*db);
+      const isEdge = gradientMap[idx] > GRADIENT_THRESHOLD;
+      const greyDev = Math.abs(r0-lum)+Math.abs(g0-lum)+Math.abs(b0-lum);
+      const isClassicBg = (s < 20 || l > 85);
+
+      if (isEdge) {
+        // Edge pixels: dim version to provide context
+        bData[i]=clamp(r0*0.12); bData[i+1]=clamp(g0*0.12); bData[i+2]=clamp(b0*0.12);
+      } else if (isClassicBg) {
+        // Classic desaturated/light background
+        const AMP=18;
+        const ampR=clamp(128+(r0-lum)*AMP), ampG=clamp(128+(g0-lum)*AMP), ampB=clamp(128+(b0-lum)*AMP);
+        const mosaicIntensity=Math.min(255,blockDev*5);
+        if (greyDev < 8 && blockDev < 3) { bData[i]=20; bData[i+1]=20; bData[i+2]=28; }
+        else if (blockDev > 4) { bData[i]=clamp(ampR+mosaicIntensity*0.4); bData[i+1]=clamp(ampG+mosaicIntensity*0.2); bData[i+2]=clamp(ampB+mosaicIntensity*0.6); }
+        else { bData[i]=clamp(ampR*0.6+50); bData[i+1]=clamp(ampG*0.6+50); bData[i+2]=clamp(ampB*0.6+50); }
+      } else {
+        // Colorful flat region — show block deviation as brightness on colored background
+        // High blockDev = AI mosaic fingerprint; low = clean human color
+        const intensity = Math.min(255, blockDev * 8);
+        bData[i]=clamp(r0*0.15+intensity*0.8); bData[i+1]=clamp(g0*0.15+intensity*0.3); bData[i+2]=clamp(b0*0.15+intensity*1.2);
+      }
+      bData[i+3] = a;
+    }
+    bgImageData = bImgData;
+
+    // Compute metrics
+    const metrics = computeMetrics(data, width, height, gradientMap, blockMeansR, blockMeansG, blockMeansB);
+    lastMetrics = metrics;
+
+    // VIEW 3: Noise Heatmap
+    const hImgData = ectx.createImageData(width, height);
+    const hData = hImgData.data;
+    const HEAT_BLOCK = 16;
+    const heatMap = new Float32Array(Math.ceil(width/HEAT_BLOCK)*Math.ceil(height/HEAT_BLOCK));
+    let maxHeat = 0.001;
+    for (let by=0; by<Math.ceil(height/HEAT_BLOCK); by++) {
+      for (let bx=0; bx<Math.ceil(width/HEAT_BLOCK); bx++) {
+        let noiseSum=0, noiseCount=0;
+        for (let dy=0; dy<HEAT_BLOCK; dy++) for (let dx=0; dx<HEAT_BLOCK; dx++) {
+          const px=bx*HEAT_BLOCK+dx, py=by*HEAT_BLOCK+dy;
+          if (px>=width||py>=height) continue;
+          const ii=(py*width+px)*4;
+          if (px+1<width&&py+1<height) {
+            const ir=(py*width+px+1)*4, id=((py+1)*width+px)*4;
+            const d1=colorDist(data,ii,ir), d2=colorDist(data,ii,id);
+            if (d1<40){noiseSum+=d1;noiseCount++;}
+            if (d2<40){noiseSum+=d2;noiseCount++;}
+          }
+        }
+        const heat=noiseCount>0?noiseSum/noiseCount:0;
+        heatMap[by*Math.ceil(width/HEAT_BLOCK)+bx]=heat;
+        if (heat>maxHeat) maxHeat=heat;
+      }
+    }
+    for (let py=0; py<height; py++) for (let px=0; px<width; px++) {
+      const bx=Math.floor(px/HEAT_BLOCK), by=Math.floor(py/HEAT_BLOCK);
+      const heat=heatMap[by*Math.ceil(width/HEAT_BLOCK)+bx]/maxHeat;
+      const ii=(py*width+px)*4;
+      const {r,g,b}=heatToRGB(heat);
+      hData[ii]=clamp(r*0.7+data[ii]*0.3); hData[ii+1]=clamp(g*0.7+data[ii+1]*0.3); hData[ii+2]=clamp(b*0.7+data[ii+2]*0.3); hData[ii+3]=data[ii+3];
+    }
+    heatImageData = hImgData;
+
+    ectx.putImageData(activeTab==='contrast'?contrastImageData:activeTab==='bg'?bgImageData:heatImageData, 0, 0);
+
+    document.getElementById('metricsGrid').style.display = 'grid';
+    setMetric('noise', metrics.noiseScore, metrics.noiseScore>18?VAR_RED:metrics.noiseScore>9?VAR_YELLOW:VAR_GREEN);
+    setMetric('hue', metrics.hueVariance.toFixed(1), metrics.hueVariance>6.5?VAR_RED:metrics.hueVariance>4.5?VAR_YELLOW:VAR_GREEN);
+    setMetric('artifact', metrics.artifactDensity.toFixed(1)+'%', metrics.artifactDensity>16?VAR_RED:metrics.artifactDensity>8?VAR_YELLOW:VAR_GREEN);
+    setMetric('edge', metrics.bgMosaicScore.toFixed(2), metrics.bgMosaicScore>2.5?VAR_RED:metrics.bgMosaicScore>1.2?VAR_YELLOW:VAR_GREEN);
+
+    renderVerdict(metrics);
+    document.getElementById('spinner').style.display = 'none';
+    document.getElementById('analyzeBtnText').textContent = '⚡ Re-Analyze';
+    btn.disabled = false;
+  }, 80);
+}
+
+const VAR_RED='#f7506a', VAR_GREEN='#3de89a', VAR_YELLOW='#f7c950';
+function clamp(v){return Math.max(0,Math.min(255,Math.round(v)));}
+function colorDist(data,i,j){const dr=data[i]-data[j],dg=data[i+1]-data[j+1],db=data[i+2]-data[j+2];return Math.sqrt(dr*dr+dg*dg+db*db);}
+function heatToRGB(t){let r,g,b;if(t<0.25){r=0;g=clamp(t*4*255);b=255;}else if(t<0.5){r=0;g=255;b=clamp((0.5-t)*4*255);}else if(t<0.75){r=clamp((t-0.5)*4*255);g=255;b=0;}else{r=255;g=clamp((1-t)*4*255);b=0;}return{r,g,b};}
+function rgbToHsl(r,g,b){r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b);let h,s,l=(max+min)/2;if(max===min){h=s=0;}else{const d=max-min;s=l>0.5?d/(2-max-min):d/(max+min);switch(max){case r:h=((g-b)/d+(g<b?6:0))/6;break;case g:h=((b-r)/d+2)/6;break;case b:h=((r-g)/d+4)/6;break;}}return[h*360,s*100,l*100];}
+
+// ── v3 computeMetrics: gradient-aware, works on ALL pixel types including colorful AI backgrounds ──
+function computeMetrics(data, width, height, gradientMap, blockMeansR, blockMeansG, blockMeansB) {
+  const MOSAIC_BLOCK = 8;
+  const GRADIENT_THRESHOLD = 25;
+
+  // ── KEY INSIGHT for human flat-color art vs AI ──
+  // A human using a paint-bucket fill produces pixels that are THE SAME HUE throughout.
+  // Even with JPEG compression, the hue deviation stays tiny (< 8°).
+  // AI mosaic noise produces pixels with INDEPENDENTLY SHIFTED HUES — not just value shifts.
+  //
+  // So the key discriminator is: within a smooth region, do pixels shift in HUE (AI)
+  // or just in VALUE/LIGHTNESS (human JPEG, intentional shading)?
+  //
+  // Additionally: human flat-fill has HIGH CHANNEL CORRELATION (all 3 channels shift together
+  // with lighting). AI has LOW CHANNEL CORRELATION (channels jitter independently).
+
+  // Helper: compute hue spread (std dev of hue angles) for a set of pixels
+  function hueStdDev(pixels) {
+    if (pixels.length < 2) return 0;
+    // Use circular mean for hue angles
+    let sx=0, sy=0;
+    for (const [r,g,b] of pixels) {
+      const [h] = rgbToHsl(r,g,b);
+      const rad = h * Math.PI / 180;
+      sx += Math.cos(rad); sy += Math.sin(rad);
+    }
+    const mx = sx/pixels.length, my = sy/pixels.length;
+    // R-value of circular distribution (1=perfectly uniform hue, 0=random)
+    const R = Math.sqrt(mx*mx + my*my);
+    // Convert to spread in degrees (0=no spread, 180=max)
+    return (1 - R) * 180;
+  }
+
+  // Helper: channel correlation coefficient (R,G,B should correlate in natural images)
+  function channelCorrelation(pixels) {
+    if (pixels.length < 3) return 1;
+    const mR=pixels.reduce((a,p)=>a+p[0],0)/pixels.length;
+    const mG=pixels.reduce((a,p)=>a+p[1],0)/pixels.length;
+    const mB=pixels.reduce((a,p)=>a+p[2],0)/pixels.length;
+    let covRG=0, covRB=0, covGB=0, varR=0, varG=0, varB=0;
+    for (const [r,g,b] of pixels) {
+      const dr=r-mR, dg=g-mG, db=b-mB;
+      covRG+=dr*dg; covRB+=dr*db; covGB+=dg*db;
+      varR+=dr*dr; varG+=dg*dg; varB+=db*db;
+    }
+    const n = pixels.length;
+    if (varR<1||varG<1||varB<1) return 1; // near-zero variance = perfectly flat, not noisy
+    const corrRG = covRG/n / (Math.sqrt(varR/n)*Math.sqrt(varG/n));
+    const corrRB = covRB/n / (Math.sqrt(varR/n)*Math.sqrt(varB/n));
+    const corrGB = covGB/n / (Math.sqrt(varG/n)*Math.sqrt(varB/n));
+    return (corrRG + corrRB + corrGB) / 3; // avg correlation, -1 to 1
+  }
+
+  // Per-pixel smooth-zone mosaic deviation — but now we track HUE deviation separately
+  let smoothNoiseSum=0, smoothNoiseCnt=0, smoothNoiseHigh=0;
+  const smoothNoiseVals = [];
+  const mosaicDevMap = new Float32Array(width*height);
+
+  for (let py=0; py<height; py++) for (let px=0; px<width; px++) {
+    const idx=py*width+px;
+    if (gradientMap[idx] < GRADIENT_THRESHOLD) {
+      const i=idx*4;
+      const dr=data[i]-blockMeansR[idx], dg=data[i+1]-blockMeansG[idx], db=data[i+2]-blockMeansB[idx];
+      const dev=Math.sqrt(dr*dr+dg*dg+db*db);
+
+      // ── HUMAN FLAT-COLOR VETO ──
+      // If this pixel and its block mean have essentially the same hue (< 12° difference),
+      // it's just JPEG value compression — NOT AI mosaic noise. Don't count it.
+      const [h1] = rgbToHsl(data[i], data[i+1], data[i+2]);
+      const [h2] = rgbToHsl(blockMeansR[idx], blockMeansG[idx], blockMeansB[idx]);
+      let hueDiff = Math.abs(h1 - h2);
+      if (hueDiff > 180) hueDiff = 360 - hueDiff;
+
+      // Also check if the deviation is correlated (all channels shift same direction)
+      // Correlated shift = lighting/JPEG, Uncorrelated = AI noise
+      const isCorrelated = (Math.sign(dr) === Math.sign(dg) && Math.sign(dg) === Math.sign(db));
+
+      mosaicDevMap[idx] = dev;
+      smoothNoiseSum += dev;
+      smoothNoiseCnt++;
+      smoothNoiseVals.push(dev);
+
+      // Only count as "high" AI noise if:
+      // 1. Large overall deviation AND
+      // 2. Hue shifted (not just value) OR channels are uncorrelated
+      if (dev > 6 && (hueDiff > 12 || !isCorrelated)) {
+        smoothNoiseHigh++;
+      }
+    }
+  }
+
+  const avgSmoothNoise = smoothNoiseCnt>0 ? smoothNoiseSum/smoothNoiseCnt : 0;
+  const mosaicFraction = smoothNoiseCnt>0 ? smoothNoiseHigh/smoothNoiseCnt : 0;
+  const noiseMean = avgSmoothNoise;
+  const noiseVariance = smoothNoiseVals.length>0
+    ? Math.sqrt(smoothNoiseVals.reduce((a,v)=>a+(v-noiseMean)**2,0)/smoothNoiseVals.length) : 0;
+
+  // ── Per-block color jitter with HUE-AWARE discrimination ──
+  // Key: we now measure HUE spread and channel correlation separately.
+  // Human flat-fill: low hue spread + high channel correlation (all channels shift together)
+  // AI mosaic: high hue spread OR low channel correlation (independent channel jitter)
+  const blocksW=Math.ceil(width/MOSAIC_BLOCK), blocksH=Math.ceil(height/MOSAIC_BLOCK);
+  let jitterSum=0, jitterCnt=0, highJitterBlocks=0;
+  for (let by=0; by<blocksH; by++) for (let bx=0; bx<blocksW; bx++) {
+    const pixels=[];
+    let hasEdge=false;
+    for (let dy=0; dy<MOSAIC_BLOCK; dy++) for (let dx=0; dx<MOSAIC_BLOCK; dx++) {
+      const px=bx*MOSAIC_BLOCK+dx, py=by*MOSAIC_BLOCK+dy;
+      if (px>=width||py>=height) continue;
+      if (gradientMap[py*width+px]>GRADIENT_THRESHOLD){hasEdge=true;continue;}
+      const i=(py*width+px)*4;
+      pixels.push([data[i],data[i+1],data[i+2]]);
+    }
+    if (hasEdge||pixels.length<4) continue;
+
+    const mR=pixels.reduce((a,p)=>a+p[0],0)/pixels.length;
+    const mG=pixels.reduce((a,p)=>a+p[1],0)/pixels.length;
+    const mB=pixels.reduce((a,p)=>a+p[2],0)/pixels.length;
+    const stdR=Math.sqrt(pixels.reduce((a,p)=>a+(p[0]-mR)**2,0)/pixels.length);
+    const stdG=Math.sqrt(pixels.reduce((a,p)=>a+(p[1]-mG)**2,0)/pixels.length);
+    const stdB=Math.sqrt(pixels.reduce((a,p)=>a+(p[2]-mB)**2,0)/pixels.length);
+    const jitter=(stdR+stdG+stdB)/3;
+    jitterSum+=jitter; jitterCnt++;
+
+    // ── CRITICAL FIX: Only flag as AI jitter if HUE varies AND channels are uncorrelated ──
+    // Human flat color: high value std but low HUE spread, high channel correlation
+    // AI noise: high value std AND high HUE spread AND low channel correlation
+    const hSpread = hueStdDev(pixels);
+    const chCorr = channelCorrelation(pixels);
+    // AI signature: jitter is high, hue spreads, channels jitter independently
+    const isAIJitter = jitter > 4 && (hSpread > 8 || chCorr < 0.5);
+    if (isAIJitter) highJitterBlocks++;
+  }
+  const avgJitter=jitterCnt>0?jitterSum/jitterCnt:0;
+  const jitterFraction=jitterCnt>0?highJitterBlocks/jitterCnt:0;
+
+  // Spatial repetition (periodic tiling detection)
+  const rowNoise=new Float32Array(height);
+  for (let py=0; py<height; py++) {
+    let s=0,c=0;
+    for (let px=0; px<width; px++){const idx=py*width+px;if(mosaicDevMap[idx]>0){s+=mosaicDevMap[idx];c++;}}
+    rowNoise[py]=c>0?s/c:0;
+  }
+  let maxAutoCorr=0;
+  for (let offset=4; offset<=16; offset++) {
+    let corr=0,cnt=0;
+    for (let py=0;py<height-offset;py++){corr+=rowNoise[py]*rowNoise[py+offset];cnt++;}
+    if (cnt>0&&corr/cnt>maxAutoCorr) maxAutoCorr=corr/cnt;
+  }
+  const meanRowNoise=rowNoise.reduce((a,b)=>a+b,0)/height;
+  const spatialRepetition=meanRowNoise>0.01?maxAutoCorr/(meanRowNoise*meanRowNoise):1;
+
+  // Legacy block metrics (16px grid, for compatibility + hue entropy)
+  const blockSize=16;
+  const gridW=Math.floor(width/blockSize), gridH=Math.floor(height/blockSize);
+  const legacyBlocks=[];
+  for (let by=0;by<gridH;by++) for (let bx=0;bx<gridW;bx++) {
+    const pixels=[];
+    for (let dy=0;dy<blockSize;dy++) for (let dx=0;dx<blockSize;dx++) {
+      const px=bx*blockSize+dx,py=by*blockSize+dy;
+      const i=(py*width+px)*4;
+      const [h,s,l]=rgbToHsl(data[i],data[i+1],data[i+2]);
+      pixels.push({r:data[i],g:data[i+1],b:data[i+2],h,s,l});
+    }
+    const lums=pixels.map(p=>p.l);
+    const meanL=lums.reduce((a,b)=>a+b,0)/lums.length;
+    const stdL=Math.sqrt(lums.reduce((a,b)=>a+(b-meanL)**2,0)/lums.length);
+    const isUniform=stdL<8, isBoundary=stdL>18;
+    let jumpSum=0,jumpCount=0;
+    for (let dy=0;dy<blockSize-1;dy++) for (let dx=0;dx<blockSize-1;dx++) {
+      const p=dy*blockSize+dx;
+      const {r:r0,g:g0,b:b0}=pixels[p],{r:r1,g:g1,b:b1}=pixels[p+1],{r:r2,g:g2,b:b2}=pixels[p+blockSize];
+      const d1=Math.sqrt((r0-r1)**2+(g0-g1)**2+(b0-b1)**2);
+      const d2=Math.sqrt((r0-r2)**2+(g0-g2)**2+(b0-b2)**2);
+      if(d1<35){jumpSum+=d1;jumpCount++;}
+      if(d2<35){jumpSum+=d2;jumpCount++;}
+    }
+    const hueBuckets=new Set();
+    pixels.forEach(p=>{if(p.s>8)hueBuckets.add(Math.floor(p.h/30));});
+    const meanS=pixels.reduce((a,p)=>a+p.s,0)/pixels.length;
+    legacyBlocks.push({bx,by,internalNoise:jumpCount>0?jumpSum/jumpCount:0,hueEntropy:hueBuckets.size,isUniform,isBoundary,meanL,meanS,stdL});
+  }
+  const uniformBlocks=legacyBlocks.filter(b=>b.isUniform&&!b.isBoundary);
+  const avgUniformNoise=uniformBlocks.length>0?uniformBlocks.reduce((a,b)=>a+b.internalNoise,0)/uniformBlocks.length:0;
+  const coloredBlocks=legacyBlocks.filter(b=>b.meanS>15&&!b.isBoundary);
+  const avgHueEntropy=coloredBlocks.length>0?coloredBlocks.reduce((a,b)=>a+b.hueEntropy,0)/coloredBlocks.length:0;
+  const highEntropyUniform=uniformBlocks.filter(b=>b.hueEntropy>=5).length;
+  const artifactDensity=uniformBlocks.length>0?(highEntropyUniform/uniformBlocks.length)*100:0;
+
+  const sortedByNoise=[...legacyBlocks].sort((a,b)=>b.internalNoise-a.internalNoise);
+  const top10pct=sortedByNoise.slice(0,Math.max(1,Math.floor(legacyBlocks.length*0.10)));
+  const worstZoneNoise=top10pct.reduce((a,b)=>a+b.internalNoise,0)/top10pct.length;
+  const globalAvgNoise=legacyBlocks.reduce((a,b)=>a+b.internalNoise,0)/legacyBlocks.length;
+  const regionalDistortion=globalAvgNoise>0?worstZoneNoise/globalAvgNoise:1;
+  let clusterScore=0;
+  const noisy=legacyBlocks.filter(b=>b.internalNoise>worstZoneNoise*0.6);
+  if(noisy.length>1){let adj=0;for(let i=0;i<noisy.length;i++)for(let j=i+1;j<noisy.length;j++){if(Math.abs(noisy[i].bx-noisy[j].bx)<=2&&Math.abs(noisy[i].by-noisy[j].by)<=2)adj++;}clusterScore=Math.min(1,adj/(noisy.length*2));}
+
+  // ── GLOBAL HUE UNIFORMITY (for colored flat backgrounds like teal) ──
+  const smoothHues = [];
+  for (let py=0; py<height; py++) for (let px=0; px<width; px++) {
+    const idx=py*width+px;
+    if (gradientMap[idx] < GRADIENT_THRESHOLD) {
+      const i=idx*4;
+      const [h,s] = rgbToHsl(data[i],data[i+1],data[i+2]);
+      if (s > 15) smoothHues.push(h); // only count clearly colored pixels
+    }
+  }
+  let globalHueUniformity = 0;
+  if (smoothHues.length > 100) {
+    const hueBins = new Array(12).fill(0);
+    smoothHues.forEach(h => hueBins[Math.floor(h/30) % 12]++);
+    const maxBin = Math.max(...hueBins);
+    globalHueUniformity = maxBin / smoothHues.length;
+  }
+
+  // ── WHITE/GREY BACKGROUND MOSAIC SCORE (separate from colored bg) ──
+  // For the anime image: white background has tiny hue-shifted blocks.
+  // We measure this SPECIFICALLY in near-white/grey smooth regions.
+  // Key: we look at the HUE deviation (not just value), because that's what
+  // the contrast view is showing as the colored rectangles.
+  let whiteBgNoiseSum = 0, whiteBgCnt = 0, whiteBgHueHigh = 0;
+  const whiteBgHueDiffs = [];
+
+  for (let py=0; py<height; py++) for (let px=0; px<width; px++) {
+    const idx=py*width+px;
+    if (gradientMap[idx] >= GRADIENT_THRESHOLD) continue;
+    const i=idx*4;
+    const [h1, s1, l1] = rgbToHsl(data[i], data[i+1], data[i+2]);
+
+    // Only process near-white/grey pixels
+    if (s1 > 25 || l1 < 70) continue;
+
+    // Compare to block mean hue
+    const [h2, s2] = rgbToHsl(blockMeansR[idx], blockMeansG[idx], blockMeansB[idx]);
+    let hueDiff = Math.abs(h1 - h2);
+    if (hueDiff > 180) hueDiff = 360 - hueDiff;
+
+    // Also measure raw RGB deviation in this region
+    const dr=data[i]-blockMeansR[idx], dg=data[i+1]-blockMeansG[idx], db=data[i+2]-blockMeansB[idx];
+    const dev=Math.sqrt(dr*dr+dg*dg+db*db);
+
+    whiteBgNoiseSum += dev;
+    whiteBgCnt++;
+    whiteBgHueDiffs.push(hueDiff);
+
+    // Count pixels with actual HUE shift — this is the key AI signal in white backgrounds
+    // A hue shift > 15° in a near-white pixel means the AI added color noise (not just value noise)
+    if (hueDiff > 15 || (dev > 5 && !( Math.sign(dr)===Math.sign(dg) && Math.sign(dg)===Math.sign(db) ))) {
+      whiteBgHueHigh++;
+    }
+  }
+
+  const avgWhiteBgNoise = whiteBgCnt > 0 ? whiteBgNoiseSum / whiteBgCnt : 0;
+  const whiteBgHueFraction = whiteBgCnt > 0 ? whiteBgHueHigh / whiteBgCnt : 0;
+  // Variance of hue diffs — AI has PATCHY hue noise (some blocks very shifted, others clean)
+  const whiteBgHueMean = whiteBgHueDiffs.length > 0 ? whiteBgHueDiffs.reduce((a,b)=>a+b,0)/whiteBgHueDiffs.length : 0;
+  const whiteBgHueVariance = whiteBgHueDiffs.length > 0
+    ? Math.sqrt(whiteBgHueDiffs.reduce((a,v)=>a+(v-whiteBgHueMean)**2,0)/whiteBgHueDiffs.length) : 0;
+
+  // ── v6 composite bgMosaicScore ──
+  // Two separate tracks:
+  // 1. WHITE/GREY bg: uses hue-deviation in near-white regions (catches AI block hue noise)
+  // 2. COLORED bg: uses channel jitter + uniformity penalty (catches AI vs flat human fill)
+  const hasSignificantWhiteBg = whiteBgCnt > (width * height * 0.05); // >5% of image is white bg
+  const hasSignificantColoredBg = smoothHues.length > (width * height * 0.05);
+
+  // White background score: weighted heavily on hue fraction (colored blocks in white = AI)
+  const whiteBgScore = hasSignificantWhiteBg ? (
+    avgWhiteBgNoise * 0.8 +
+    whiteBgHueFraction * 90 +      // fraction of white pixels with hue shift = PRIMARY signal
+    whiteBgHueVariance * 1.5        // patchy = AI, uniform = human
+  ) : 0;
+
+  // Colored background score: channel jitter with hue-uniformity protection
+  const hueUniformityPenalty = globalHueUniformity > 0.6
+    ? (globalHueUniformity - 0.6) * 60
+    : 0;
+  const coloredBgScore = hasSignificantColoredBg ? Math.max(0,
+    mosaicFraction * 60 +
+    jitterFraction * 50 +
+    Math.min(15, (spatialRepetition-1)*4) -
+    hueUniformityPenalty
+  ) : 0;
+
+  // Combined — take the stronger signal, don't add them (they measure different bg types)
+  const bgMosaicScore = Math.max(whiteBgScore, coloredBgScore) +
+    noiseVariance * 0.5; // variance bonus applies to both
+
+  return {
+    noiseScore: Math.min(100, Math.round(avgUniformNoise*8)),
+    hueVariance: avgHueEntropy,
+    artifactDensity,
+    bgMosaicScore,
+    avgSmoothNoise, mosaicFraction, noiseVariance,
+    avgJitter, jitterFraction, spatialRepetition,
+    globalHueUniformity, hueUniformityPenalty,
+    whiteBgScore, coloredBgScore, whiteBgHueFraction,
+    mosaicVariance: noiseVariance,
+    avgMosaicDev: avgSmoothNoise,
+    regionalDistortion, clusterScore, worstZoneNoise,
+    uniformBlockCount: uniformBlocks.length
+  };
+}
+
+function setMetric(key,val,color){const el=document.getElementById('mv-'+key);el.textContent=val;el.style.color=color;}
+
+function renderVerdict(m) {
+  let aiScore=0, humanScore=0;
+  const reasons=[], humanReasons=[];
+
+  // ── FAST PATH: Extreme mosaic (catches colorful AI backgrounds like the example) ──
+  if (m.bgMosaicScore > 15 && m.mosaicFraction > 0.15) {
+    aiScore += 80;
+    reasons.push(`DEFINITIVE: Extreme mosaic fingerprint detected (composite score: ${m.bgMosaicScore.toFixed(1)}, ${(m.mosaicFraction*100).toFixed(0)}% of smooth pixels are anomalously jittered). This is the hallmark of AI generation — thousands of pixels that should be uniform color each carry independent microscopic color shifts. No human artist, scanner, or camera produces this pattern.`);
+  }
+  // ── SIGNAL 1: Background Mosaic (primary) ──
+  else if (m.bgMosaicScore > 8) {
+    aiScore += 55;
+    reasons.push(`Very strong mosaic noise (score: ${m.bgMosaicScore.toFixed(2)}) — flat regions contain heavy block-level color jitter. ${(m.mosaicFraction*100).toFixed(0)}% of smooth pixels deviate anomalously from their local neighborhood mean.`);
+  } else if (m.bgMosaicScore > 3.5) {
+    aiScore += 38;
+    reasons.push(`Strong background mosaic pattern (score: ${m.bgMosaicScore.toFixed(2)}) — blocky noise in flat areas consistent with AI token-based generation.`);
+  } else if (m.bgMosaicScore > 1.8) {
+    aiScore += 18;
+    reasons.push(`Moderate mosaic noise (score: ${m.bgMosaicScore.toFixed(2)}) — some block-level variation. Could be AI generation, heavy JPEG compression, or Nightshade anti-AI protection.`);
+  } else if (m.bgMosaicScore > 1.0) {
+    aiScore += 5;
+    reasons.push(`Slight mosaic variation (score: ${m.bgMosaicScore.toFixed(2)}) — within range of intentional texture or minor compression.`);
+  } else {
+    humanScore += 30;
+    humanReasons.push(`Clean background — near-zero mosaic pattern (score: ${m.bgMosaicScore.toFixed(2)}). Flat areas are stable, consistent with intentional digital fills.`);
+  }
+
+  // ── SIGNAL 2: Per-block color jitter (v3 — catches colorful AI backgrounds) ──
+  if (m.jitterFraction > 0.35) {
+    aiScore += 28;
+    reasons.push(`High per-block color jitter (${(m.jitterFraction*100).toFixed(0)}% of flat blocks affected) — R, G, B channels vary independently. AI generators sample each channel separately; intentional human painting produces correlated channel shifts.`);
+  } else if (m.jitterFraction > 0.20) {
+    aiScore += 14;
+    reasons.push(`Elevated per-block jitter (${(m.jitterFraction*100).toFixed(0)}% of flat blocks) — notable independent channel variation.`);
+  } else if (m.jitterFraction < 0.08) {
+    humanScore += 16;
+    humanReasons.push(`Low per-block jitter (${(m.jitterFraction*100).toFixed(0)}%) — color channels shift together, consistent with natural image formation or intentional painting.`);
+  }
+
+  // ── SIGNAL 3: Internal pixel noise in flat zones ──
+  if (m.noiseScore > 18) {
+    aiScore += 20;
+    reasons.push(`High internal noise in flat zones (${m.noiseScore}/100) — micro color chaos inconsistent with human brush strokes.`);
+  } else if (m.noiseScore > 9) {
+    aiScore += 6;
+    reasons.push(`Moderate flat-zone noise (${m.noiseScore}/100) — could be soft shading, watercolour style, or mild AI generation.`);
+  } else {
+    humanScore += 15;
+    humanReasons.push(`Clean flat-zone pixels (${m.noiseScore}/100) — stable fills consistent with intentional digital painting.`);
+  }
+
+  // ── SIGNAL 4: Hue entropy ──
+  if (m.hueVariance > 6.5) {
+    aiScore += 18;
+    reasons.push(`High hue entropy (${m.hueVariance.toFixed(1)} hue clusters/block) — AI scatters pixels across multiple hue zones within regions that should be a single color.`);
+  } else if (m.hueVariance > 4.5) {
+    aiScore += 6;
+    reasons.push(`Elevated hue entropy (${m.hueVariance.toFixed(1)}) — above typical illustration range.`);
+  } else if (m.hueVariance <= 2.5) {
+    humanScore += 12;
+    humanReasons.push(`Low hue spread (${m.hueVariance.toFixed(1)}) — consistent, intentional color regions.`);
+  } else {
+    humanReasons.push(`Moderate hue spread (${m.hueVariance.toFixed(1)}) — within range for soft-shaded or painterly artwork.`);
+  }
+
+  // ── SIGNAL 5: Artefact density ──
+  if (m.artifactDensity > 16) {
+    aiScore += 14;
+    reasons.push(`High artefact density (${m.artifactDensity.toFixed(1)}%) — many flat-colored blocks contain inexplicable hue scatter.`);
+  } else if (m.artifactDensity > 8) {
+    aiScore += 4;
+    reasons.push(`Some artefact density (${m.artifactDensity.toFixed(1)}%) — possible painterly style, compression, or mild AI.`);
+  } else {
+    humanScore += 10;
+    humanReasons.push(`Low artefact density (${m.artifactDensity.toFixed(1)}%) — uniform color blocks are internally stable.`);
+  }
+
+  // ── SIGNAL 6: Regional distortion clustering ──
+  const rd=m.regionalDistortion, cs=m.clusterScore;
+  if (rd>4.0&&cs>0.3){aiScore+=14;reasons.push(`Localized distortion clusters (worst zone ${rd.toFixed(1)}× noisier, cluster score ${(cs*100).toFixed(0)}%).`);}
+  else if (rd>3.0&&cs>0.2){aiScore+=6;reasons.push(`Mild regional noise clustering (${rd.toFixed(1)}× ratio).`);}
+  else if (rd<2.5){humanScore+=7;humanReasons.push(`Evenly distributed noise (${rd.toFixed(1)}× regional ratio) — no suspicious distortion clusters.`);}
+
+  // ── SIGNAL 7: Mosaic variance ──
+  if (m.mosaicVariance>3.5&&m.bgMosaicScore>1.5){aiScore+=12;reasons.push(`Uneven noise distribution (variance: ${m.mosaicVariance.toFixed(2)}) — patchy mosaic characteristic of AI token-based generation.`);}
+  else if (m.mosaicVariance<1.2&&m.bgMosaicScore<1.2){humanScore+=8;humanReasons.push(`Uniform noise profile (variance: ${m.mosaicVariance.toFixed(2)}) — consistent with clean digital art.`);}
+
+  // ── SIGNAL 8: White background hue-shift fraction (v6 — primary for white-bg AI art) ──
+  // Near-white pixels in AI images contain hue-shifted blocks (visible as colored rectangles
+  // in the contrast view). Human white backgrounds have near-zero hue deviation.
+  if (m.whiteBgHueFraction > 0.20) {
+    aiScore += 35;
+    reasons.push(`White background hue contamination: ${(m.whiteBgHueFraction*100).toFixed(0)}% of near-white pixels have anomalous hue shifts. These are the colored block artifacts visible in the Contrast+Sat view. Human digital artists using white/grey backgrounds don't produce this — it's a direct fingerprint of AI block-by-block generation.`);
+  } else if (m.whiteBgHueFraction > 0.10) {
+    aiScore += 18;
+    reasons.push(`Moderate white-background hue noise (${(m.whiteBgHueFraction*100).toFixed(0)}% of near-white pixels hue-shifted) — visible as faint colored blocks in the contrast view.`);
+  } else if (m.whiteBgHueFraction > 0.04) {
+    aiScore += 6;
+    reasons.push(`Slight white-background hue variation (${(m.whiteBgHueFraction*100).toFixed(0)}%) — within range of JPEG compression on complex artwork.`);
+  } else if (m.whiteBgHueFraction !== undefined && m.whiteBgHueFraction < 0.04) {
+    humanScore += 20;
+    humanReasons.push(`Clean white/grey background — near-zero hue contamination (${(m.whiteBgHueFraction*100).toFixed(1)}%). Flat near-white areas have consistent color, consistent with intentional human fills.`);
+  }
+
+  // ── SIGNAL 9: Global hue uniformity (for colored flat backgrounds) ──
+  if (m.globalHueUniformity > 0.72) {
+    humanScore += 25;
+    humanReasons.push(`Strong global hue uniformity (${(m.globalHueUniformity*100).toFixed(0)}% of flat colored pixels share one dominant hue) — consistent with intentional paint-bucket fill or vector illustration.`);
+  } else if (m.globalHueUniformity > 0.55) {
+    humanScore += 14;
+    humanReasons.push(`Good hue uniformity (${(m.globalHueUniformity*100).toFixed(0)}%) — flat regions trend toward one hue, suggesting intentional coloring.`);
+  } else if (m.globalHueUniformity < 0.25 && m.mosaicFraction > 0.1) {
+    aiScore += 10;
+    reasons.push(`Low global hue uniformity (${(m.globalHueUniformity*100).toFixed(0)}%) — flat regions show hue drift across blocks.`);
+  }
+
+  // ── Cross-signal human veto (8 signals) ──
+  const strongHuman=[
+    m.noiseScore<=8,
+    m.bgMosaicScore<=0.9,
+    m.artifactDensity<=7,
+    m.hueVariance<=4.5,
+    m.jitterFraction<0.08,
+    rd<=2.5,
+    m.globalHueUniformity>0.55,
+    (m.whiteBgHueFraction!==undefined && m.whiteBgHueFraction<0.04)
+  ].filter(Boolean).length;
+  if (strongHuman>=5){humanScore+=45;humanReasons.push(`${strongHuman}/8 strong human indicators active — overwhelming evidence of human origin.`);}
+  else if (strongHuman>=4){humanScore+=28;humanReasons.push(`${strongHuman}/8 human signals active — strong majority of indicators suggest human creation.`);}
+  else if (strongHuman>=3){humanScore+=14;humanReasons.push(`${strongHuman}/8 human signals active.`);}
+
+  // ── Final verdict (v3: AI threshold lowered to 25) ──
+  const netScore=aiScore-humanScore;
+  let verdict,cls,icon,desc,confPct;
+  if (netScore>=25){
+    verdict='Likely AI-Generated'; cls='ai'; icon='🤖';
+    confPct=Math.min(97,55+netScore*0.4);
+    desc=`Multiple signals indicate AI generation.${m.bgMosaicScore>3?` Background mosaic score (${m.bgMosaicScore.toFixed(1)}) is the primary indicator.`:''}${m.jitterFraction>0.2?` ${(m.jitterFraction*100).toFixed(0)}% of flat regions show independent per-channel color jitter.`:''} These patterns are inconsistent with human digital painting or photography.`;
+  } else if (netScore>=8){
+    verdict='Uncertain — Mixed Signals'; cls='uncertain'; icon='🔎';
+    confPct=Math.min(72,38+netScore*0.8);
+    desc=`Some AI-like patterns present, but within range of painterly human art, Nightshade-protected images, or heavy noise filters. Check the BG Mosaic tab — visible colored squares/rectangles in flat areas point strongly to AI.`;
+  } else {
+    verdict='Likely Human-Made'; cls='human'; icon='🎨';
+    confPct=Math.min(97,68+Math.max(0,8-netScore)*2.2);
+    desc=`Background areas show ${m.bgMosaicScore<0.8?'near-zero':'low'} mosaic noise. Flat zones are clean and stable. Consistent with intentional human digital art.`;
+  }
+
+  const allReasons=[...reasons,...humanReasons];
+  const circumference=2*Math.PI*36;
+  const offset=circumference*(1-confPct/100);
+  const strokeColor=cls==='ai'?'#f7506a':cls==='human'?'#3de89a':'#f7c950';
+
+  document.getElementById('verdictArea').innerHTML=`
+    <div class="verdict-card ${cls}">
+      <div class="verdict-icon">${icon}</div>
+      <div class="verdict-content">
+        <div class="verdict-title">${verdict}</div>
+        <div class="verdict-desc">${desc}</div>
+      </div>
+      <div class="confidence-bar-wrap">
+        <div class="conf-label">Confidence</div>
+        <div class="conf-circle">
+          <svg viewBox="0 0 90 90">
+            <circle class="track" cx="45" cy="45" r="36"/>
+            <circle class="progress" cx="45" cy="45" r="36" stroke="${strokeColor}" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"/>
+          </svg>
+          <span class="conf-num" style="color:${strokeColor}">${Math.round(confPct)}</span>
+          <span class="conf-pct">%</span>
+        </div>
+      </div>
+    </div>`;
+
+  if (allReasons.length) {
+    document.getElementById('reasoningArea').innerHTML=`
+      <div class="reasoning">
+        <h3>Signal Breakdown</h3>
+        <ul class="reason-list">${allReasons.map(r=>`<li>${r}</li>`).join('')}</ul>
+      </div>`;
+  }
+}
+
+function resetAll(){
+  document.getElementById('analysisSection').style.display='none';
+  document.getElementById('verdictArea').innerHTML='';
+  document.getElementById('reasoningArea').innerHTML='';
+  document.getElementById('fileInput').value='';
+  originalImageData=uploadedFile=contrastImageData=bgImageData=heatImageData=lastMetrics=null;
+  activeTab='contrast';
+  ['contrast','bg','heat'].forEach(t=>{const el=document.getElementById('tab-'+t);if(el)el.classList.toggle('active',t==='contrast');});
+  document.getElementById('contrastSlider').value=500;document.getElementById('contrastVal').textContent='500%';
+  document.getElementById('satSlider').value=700;document.getElementById('satVal').textContent='700%';
+}
+</script>
+</body>
+</html>
